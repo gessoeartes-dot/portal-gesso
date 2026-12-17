@@ -3,17 +3,19 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Portal G&amp;A</title>
+<title>Tarefas</title>
 <meta name="theme-color" content="#0B3F5E">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Portal G&amp;A">
+<meta name="apple-mobile-web-app-title" content="Tarefas">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
 <style>
-  html, body { margin: 0; height: 100%; background: #F1F2F0; }
+  html, body { margin: 0; height: 100%; background: #F3EFEA; }
+  #semlink { font: 16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #1B2430; max-width: 30rem; margin: 40px auto; padding: 0 20px; }
+  #semlink h1 { color: #0B3F5E; font-size: 1.3rem; }
   iframe { border: 0; width: 100%; height: 100%; display: block; }
   /* Barra de avisos (aparece por cima do Portal, embaixo da tela) */
   #av { position: fixed; left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); z-index: 10;
@@ -29,14 +31,26 @@
 </style>
 </head>
 <body>
-<!-- Endereço do portal: o link /exec da implantação do Apps Script -->
-<iframe id="portal" title="Portal de Produção" allow="clipboard-write"></iframe>
+<!-- App Tarefas: abre o Portal (Apps Script) com ?v=tarefas e a chave do link -->
+<iframe id="portal" title="Tarefas" allow="clipboard-write"></iframe>
+<div id="semlink" hidden><h1>Abra pelo link da gestão</h1><p>Este app precisa do link completo (com a chave) que a gestão mandou pelo WhatsApp. Abra aquele link uma vez neste celular.</p></div>
 <div id="av" role="dialog" aria-live="polite" hidden></div>
-<script src="config.js"></script>
+<script src="../config.js"></script>
 <script>
   var PORTAL = 'https://script.google.com/macros/s/AKfycbxivTeMXJEekFGV8yZdrGRmJzshWpv7ziDEcXuEgB275WAPF-yEpE2ngUr1cWw5hNvZ/exec';
-  // Repassa ?v=saida&k=... para abrir o app de material pelo mesmo endereço
-  document.getElementById('portal').src = PORTAL + location.search;
+  (function () {
+    function g(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+    function s(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* sem armazenamento */ } }
+    var q = new URLSearchParams(location.search), k = q.get('k') || g('tarefas_k') || '';
+    if (q.get('k')) s('tarefas_k', q.get('k'));
+    if (!k) { document.getElementById('portal').hidden = true; document.getElementById('semlink').hidden = false; return; }
+    // deixa a chave no endereço: quem instala o app pela tela de início leva o link certo
+    if (location.search !== '?k=' + encodeURIComponent(k)) { try { history.replaceState(null, '', location.pathname + '?k=' + encodeURIComponent(k)); } catch (e) { /* nada */ } }
+    var src = PORTAL + '?v=tarefas&k=' + encodeURIComponent(k) + '&p=' + encodeURIComponent(g('tarefas_pessoa') || '');
+    if (q.get('t')) src += '&t=' + encodeURIComponent(q.get('t'));     // toque no aviso de uma tarefa
+    if (q.get('l')) src += '&l=' + encodeURIComponent(q.get('l'));     // toque no aviso de um lembrete
+    document.getElementById('portal').src = src;
+  })();
 
   /* ================= Avisos no celular ================= */
   (function () {
@@ -55,13 +69,13 @@
     window.addEventListener('appinstalled', function () { pedidoInstalar = null; });
 
     if (configurado && suporta) {
-      reg = navigator.serviceWorker.register('firebase-messaging-sw.js').catch(function (e) { console.warn(e); return null; });
+      reg = navigator.serviceWorker.register('../firebase-messaging-sw.js', { scope: '../' }).catch(function (e) { console.warn(e); return null; });
     }
 
     function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
     function guardado(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
     function guardar(k, v) { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { /* sem armazenamento */ } }
-    function adiado() { var t = Number(guardado('av_adiado') || 0); return t && Date.now() - t < ADIAR_DIAS * 864e5; }
+    function adiado() { var t = Number(guardado('tf_av_adiado') || 0); return t && Date.now() - t < ADIAR_DIAS * 864e5; }
     function aparelho() { return (ios ? 'iPhone' : android ? 'Android' : 'Computador') + (instalado ? ' (app)' : ' (navegador)'); }
 
     function barra(html, botoes) {
@@ -74,7 +88,7 @@
       bar.hidden = false;
     }
     function esconder() { bar.hidden = true; }
-    function agoraNao() { guardar('av_adiado', String(Date.now())); esconder(); }
+    function agoraNao() { guardar('tf_av_adiado', String(Date.now())); esconder(); }
 
     function carregar(src) {
       return new Promise(function (ok, erro) { var s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = erro; document.head.appendChild(s); });
@@ -88,7 +102,7 @@
         msg.onMessage(function (p) {
           var n = p.notification || {}, d = p.data || {};
           Promise.resolve(reg).then(function (r) {
-            if (r) r.showNotification(n.title || 'Portal G&A', { body: n.body || '', icon: 'icone-192.png', badge: 'badge-96.png', data: { link: d.link || location.href } });
+            if (r) r.showNotification(n.title || 'Tarefas', { body: n.body || '', icon: new URL(d.app === 'portal' ? '../icone-192.png' : 'icone-192.png', location.href).href, badge: new URL(d.app === 'portal' ? '../badge-96.png' : 'badge-96.png', location.href).href, data: { link: d.link || location.href } });
           });
         });
         return msg;
@@ -110,15 +124,15 @@
       barra('Ativando…', []);
       Notification.requestPermission().then(function (p) {
         if (p !== 'granted') {
-          barra('Os avisos ficaram bloqueados. Para ligar depois, libere as notificações do Portal nas configurações do celular.', [{ txt: 'Ok' }]);
+          barra('Os avisos ficaram bloqueados. Para ligar depois, libere as notificações nas configurações do celular.', [{ txt: 'Ok' }]);
           return;
         }
         return registrar().then(function () {
           if (!instalado && pedidoInstalar) {
-            barra('<b>Avisos ativados!</b> Instale o Portal para os avisos aparecerem com o nome e o ícone da Gesso & Artes.', [
+            barra('<b>Avisos ativados!</b> Instale o app Tarefas para abrir direto pelo ícone ✓.', [
               { txt: 'Instalar', fn: function () { pedidoInstalar.prompt(); pedidoInstalar = null; esconder(); } }, { txt: 'Agora não', sec: true }]);
           } else {
-            barra('<b>Avisos ativados!</b> Você vai receber os avisos da Gesso & Artes neste celular.', [{ txt: 'Ok' }]);
+            barra('<b>Avisos ativados!</b> Os lembretes e as tarefas novas vão chegar neste celular.', [{ txt: 'Ok' }]);
             setTimeout(esconder, 6000);
           }
         });
@@ -133,14 +147,14 @@
       if (!suporta) {
         // iPhone pelo Safari: só recebe aviso com o Portal na Tela de Início
         if (ios && !instalado && !adiado()) {
-          barra('<b>Quer receber avisos no iPhone?</b> Toque em Compartilhar <span aria-hidden="true">⬆️</span> e depois em <b>Adicionar à Tela de Início</b>. Depois abra o Portal pelo ícone e entre de novo.', [
+          barra('<b>Quer receber os lembretes no iPhone?</b> Toque em Compartilhar <span aria-hidden="true">⬆️</span> e depois em <b>Adicionar à Tela de Início</b>. Depois abra o Tarefas pelo ícone.', [
             { txt: 'Entendi', fn: agoraNao }]);
         }
         return;
       }
       if (Notification.permission === 'granted') { registrar().catch(function (e) { console.warn(e); }); return; }
       if (Notification.permission === 'denied' || adiado()) return;
-      barra('<b>Receber avisos da Gesso & Artes neste celular?</b> Pagamento, obras e recados da gestão.', [
+      barra('<b>Receber os lembretes e as tarefas neste celular?</b> O aviso chega na hora, com o ícone ✓.', [
         { txt: 'Ativar avisos', fn: ativar }, { txt: 'Agora não', sec: true, fn: agoraNao }]);
     }
 
@@ -150,10 +164,10 @@
       var d = e.data || {};
       if (!d.ga) return;
       portal = e.source; origem = e.origin;
-      if (d.tipo === 'login') { usuario = d.nome || '?'; aoEntrar(); }
-      else if (d.tipo === 'saiu') { usuario = null; esconder(); }
+      if (d.tipo === 'login') { usuario = d.nome || '?'; if (d.pessoa) { try { localStorage.setItem('tarefas_pessoa', d.pessoa); } catch (er) { /* nada */ } } aoEntrar(); }
+      else if (d.tipo === 'saiu') { usuario = null; esconder(); try { localStorage.removeItem('tarefas_pessoa'); } catch (er) { /* nada */ } }
       else if (d.tipo === 'ativar') {   // botão "Ativar avisos" de dentro do Portal
-        guardar('av_adiado', null);
+        guardar('tf_av_adiado', null);
         if (!configurado) return;
         if (suporta && Notification.permission === 'denied') barra('Os avisos estão bloqueados neste celular. Libere as notificações do Portal nas configurações do celular ou do navegador.', [{ txt: 'Ok' }]);
         else aoEntrar();
