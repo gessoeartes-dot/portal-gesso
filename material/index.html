@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Material</title>
+<meta name="theme-color" content="#0B3F5E">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Material">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<style>
+  html, body { margin: 0; height: 100%; background: #F3EFEA; }
+  #semlink { font: 16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #1B2430; max-width: 30rem; margin: 40px auto; padding: 0 20px; }
+  #semlink h1 { color: #0B3F5E; font-size: 1.3rem; }
+  iframe { border: 0; width: 100%; height: 100%; display: block; }
+</style>
+</head>
+<body>
+<!-- App Material: abre o lançamento rápido do Portal (Apps Script, ?v=saida) com a chave do link -->
+<iframe id="portal" title="Material" allow="clipboard-write; autoplay"></iframe>
+<div id="semlink" hidden><h1>Abra pelo link da gestão</h1><p>Este app precisa do link completo (com a chave) que a gestão mandou. Abra aquele link uma vez neste celular.</p></div>
+<script>
+  var PORTAL = 'https://script.google.com/macros/s/AKfycbxivTeMXJEekFGV8yZdrGRmJzshWpv7ziDEcXuEgB275WAPF-yEpE2ngUr1cWw5hNvZ/exec';
+  (function () {
+    function g(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+    function s(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* sem armazenamento */ } }
+    var q = new URLSearchParams(location.search), k = q.get('k') || g('material_k') || '';
+    if (q.get('k')) s('material_k', q.get('k'));
+    if (!k) { document.getElementById('portal').hidden = true; document.getElementById('semlink').hidden = false; return; }
+    // deixa a chave no endereço: quem instala o app pela tela de início leva o link certo
+    if (location.search !== '?k=' + encodeURIComponent(k)) { try { history.replaceState(null, '', location.pathname + '?k=' + encodeURIComponent(k)); } catch (e) { /* nada */ } }
+    document.getElementById('portal').src = PORTAL + '?v=saida&k=' + encodeURIComponent(k);
+  })();
+  // mesmo service worker do Portal (permite instalar como app)
+  if ('serviceWorker' in navigator) { navigator.serviceWorker.register('../firebase-messaging-sw.js', { scope: '../' }).catch(function () { /* sem app instalável */ }); }
+</script>
+</body>
+</html>
