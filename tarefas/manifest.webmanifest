@@ -1,0 +1,14 @@
+{
+  "id": "./",
+  "name": "Tarefas · Gesso & Artes",
+  "short_name": "Tarefas",
+  "description": "Lembretes e tarefas da gestão da Gesso & Artes",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#F3EFEA",
+  "theme_color": "#0B3F5E",
+  "icons": [
+    { "src": "icone-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icone-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}
