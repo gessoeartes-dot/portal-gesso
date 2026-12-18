@@ -43,7 +43,12 @@
     function s(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* sem armazenamento */ } }
     var q = new URLSearchParams(location.search), k = q.get('k') || g('tarefas_k') || '';
     if (q.get('k')) s('tarefas_k', q.get('k'));
-    if (!k) { document.getElementById('portal').hidden = true; document.getElementById('semlink').hidden = false; return; }
+    if (!k) {
+      // 18/12: aviso de tarefa tocado num celular sem o app Tarefas: abre o Portal direto na tarefa
+      if (q.get('t')) { location.replace('../?tarefa=' + encodeURIComponent(q.get('t'))); return; }
+      if (q.get('l')) { location.replace('../?lembrete=' + encodeURIComponent(q.get('l'))); return; }
+      document.getElementById('portal').hidden = true; document.getElementById('semlink').hidden = false; return;
+    }
     // deixa a chave no endereço: quem instala o app pela tela de início leva o link certo
     if (location.search !== '?k=' + encodeURIComponent(k)) { try { history.replaceState(null, '', location.pathname + '?k=' + encodeURIComponent(k)); } catch (e) { /* nada */ } }
     var src = PORTAL + '?v=tarefas&k=' + encodeURIComponent(k) + '&p=' + encodeURIComponent(g('tarefas_pessoa') || '');
